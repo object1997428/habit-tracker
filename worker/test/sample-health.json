@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-11-26T08:10:00+09:00",
+  "sleep": [
+    {
+      "session_end_time": "2026-11-26T07:30:00+09:00",
+      "duration_seconds": 25200,
+      "stages": [
+        { "stage": "4", "start_time": "2026-11-26T00:30:00+09:00", "end_time": "2026-11-26T02:00:00+09:00", "duration_seconds": 5400 },
+        { "stage": "5", "start_time": "2026-11-26T02:00:00+09:00", "end_time": "2026-11-26T03:00:00+09:00", "duration_seconds": 3600 },
+        { "stage": "6", "start_time": "2026-11-26T03:00:00+09:00", "end_time": "2026-11-26T07:30:00+09:00", "duration_seconds": 16200 }
+      ],
+      "metadata": { "id": "test-sleep-1" }
+    }
+  ],
+  "exercise": [
+    { "type": 70, "start_time": "2026-11-25T19:00:00+09:00", "end_time": "2026-11-25T19:50:00+09:00", "duration_seconds": 3000, "metadata": { "id": "test-exercise-1" } }
+  ],
+  "active_calories": [
+    { "calories": 412.5, "start_time": "2026-11-25T00:00:00+09:00", "end_time": "2026-11-25T23:59:59+09:00" }
+  ]
+}

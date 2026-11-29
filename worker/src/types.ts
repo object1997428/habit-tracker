@@ -34,7 +34,7 @@ export interface HcSleep {
 }
 
 export interface HcExercise {
-  type: number; // Health Connect 운동 번호 (79 걷기, 70 근력 …)
+  type: number | string; // Health Connect 운동 번호 (79 걷기, 70 근력 …). 테스트 샘플은 "running"처럼 글자로 와요
   start_time: string;
   end_time: string;
   duration_seconds: number;

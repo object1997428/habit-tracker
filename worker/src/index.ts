@@ -6,17 +6,28 @@
  *   GET  /hook/<HOOK_SECRET>              → 살아있는지 확인용
  *   POST /github/<HOOK_SECRET>            → handlers/github.ts (GitHub push)
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
+ *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
 import { handleGithub } from "./handlers/github";
+import { handleRecords } from "./handlers/records";
+import { preflight, jsonWithCors } from "./lib/cors";
+import { isAuthorized } from "./lib/auth";
 
 export default {
-	// 모든 요청이 오면 이 fetch함수를 불러준다.
-	// req: 들어온 요청, env: 설정파일에 연결해둔 것들(env.DB, env.HOOK_SECRET)
-	// 
   async fetch(req, env): Promise<Response> {
     const url = new URL(req.url);
+
+    // 조회 API: 브라우저 사전 요청(OPTIONS)은 토큰 없이 답하고, 실제 요청은 토큰 확인
+    if (url.pathname === "/records") {
+      if (req.method === "OPTIONS") return preflight(req);
+      if (req.method !== "GET") return jsonWithCors(req, { ok: false, error: "method not allowed" }, 405);
+      if (!isAuthorized(req, env.READ_TOKEN)) return jsonWithCors(req, { ok: false, error: "unauthorized" }, 401);
+      return handleRecords(req, env, url);
+    }
+
+    // 웹훅: 주소에 비밀값이 있어야 열려요
     const secret = env.HOOK_SECRET;
     if (!secret) return new Response("not found", { status: 404 }); // 비밀값이 없으면 아무것도 열지 않아요
 
@@ -29,14 +40,10 @@ export default {
       return handleHealth(req, env);
     }
 
-	// HC 웹훅은 로그인을 못하니까, 비밀 주소를 아는 사람만 보낼 수 있게 한 것.
-	// 비밀값으로 요청보내면, github로 보내기
     if (url.pathname === githubPath || url.pathname === `${githubPath}/backfill`) {
       return handleGithub(req, env, url);
     }
 
-	// 
     return new Response("not found", { status: 404 });
   },
-  // 이 객체가 Worker 형식에 맞는지 TypeScript가 검사 -> env.DB에 자동완성됨
 } satisfies ExportedHandler<AppEnv>;

@@ -6,6 +6,7 @@
  */
 export type AppEnv = Env & {
   HOOK_SECRET: string;
+  READ_TOKEN?: string; // 조회 API용 토큰. 없으면 조회 API는 아무도 못 써요
   GITHUB_WEBHOOK_SECRET?: string; // 넣으면 GitHub 서명을 확인해요
   GITHUB_TOKEN?: string; // 저장소가 비공개일 때 backfill에만 필요해요
 };

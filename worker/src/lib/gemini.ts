@@ -32,7 +32,16 @@ interface GenerateContentResponse {
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
-export async function callGemini(apiKey: string, model: string, prompt: string): Promise<GeminiResult> {
+/**
+ * generationConfig: 답변 생성 설정. 1b에서는 { responseMimeType, responseJsonSchema }로 JSON 형식을 강제해요.
+ * 안 넘기면 요청에 넣지 않아요(0단계, 1a와 똑같은 요청).
+ */
+export async function callGemini(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  generationConfig?: Record<string, unknown>,
+): Promise<GeminiResult> {
   const started = Date.now();
   let httpStatus: number | null = null;
   let raw: string | null = null;
@@ -50,7 +59,10 @@ export async function callGemini(apiKey: string, model: string, prompt: string):
       const res = await fetch(`${BASE}/${model}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          ...(generationConfig ? { generationConfig } : {}),
+        }),
       });
       httpStatus = res.status;
       raw = await res.text();

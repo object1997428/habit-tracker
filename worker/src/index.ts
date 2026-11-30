@@ -7,7 +7,7 @@
  *   POST /github/<HOOK_SECRET>            → handlers/github.ts (GitHub push)
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
- *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0&model=… → reports/v0.ts (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
+ *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b&model=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
@@ -15,7 +15,9 @@ import { handleGithub } from "./handlers/github";
 import { handleRecords } from "./handlers/records";
 import { preflight, jsonWithCors } from "./lib/cors";
 import { isAuthorized } from "./lib/auth";
-import { runV0, isMonday } from "./reports/v0";
+import { runV0 } from "./reports/v0";
+import { runV1 } from "./reports/v1";
+import { isMonday } from "./reports/data";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
@@ -42,8 +44,10 @@ export default {
       const version = url.searchParams.get("version") ?? "v0";
       const model = url.searchParams.get("model") ?? DEFAULT_MODEL;
       if (!isMonday(week)) return Response.json({ ok: false, error: "week는 월요일 날짜(YYYY-MM-DD)여야 해요" }, { status: 400 });
-      if (version !== "v0") return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
-      return Response.json({ ok: true, ...(await runV0(env, week, model)) });
+      if (version === "v0") return Response.json({ ok: true, ...(await runV0(env, week, model)) });
+      if (version === "v1a") return Response.json({ ok: true, ...(await runV1(env, week, model, "a")) });
+      if (version === "v1b") return Response.json({ ok: true, ...(await runV1(env, week, model, "b")) });
+      return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
     }
 
     // 웹훅: 주소에 비밀값이 있어야 열려요

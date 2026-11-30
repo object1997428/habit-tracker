@@ -17,12 +17,12 @@
 			"database_name": "habit-tracker-db",
 			"database_id": "d654c4b2-c1e5-4b48-9ce9-5dcb2e503ff1"
 		}
-	]
+	],
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
 	 */
-	// "placement": {  "mode": "smart" }
+	"placement": { "region": "gcp:asia-northeast3" },
 	/**
 	 * Bindings
 	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including

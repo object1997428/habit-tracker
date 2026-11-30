@@ -7,6 +7,7 @@
  *   POST /github/<HOOK_SECRET>            → handlers/github.ts (GitHub push)
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
+ *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0&model=… → reports/v0.ts (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
@@ -14,8 +15,14 @@ import { handleGithub } from "./handlers/github";
 import { handleRecords } from "./handlers/records";
 import { preflight, jsonWithCors } from "./lib/cors";
 import { isAuthorized } from "./lib/auth";
+import { runV0, isMonday } from "./reports/v0";
+
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
 export default {
+	// 모든 요청이 오면 이 fetch함수를 불러준다.
+	// req: 들어온 요청, env: 설정파일에 연결해둔 것들(env.DB, env.HOOK_SECRET)
+	//
   async fetch(req, env): Promise<Response> {
     const url = new URL(req.url);
 
@@ -25,6 +32,18 @@ export default {
       if (req.method !== "GET") return jsonWithCors(req, { ok: false, error: "method not allowed" }, 405);
       if (!isAuthorized(req, env.READ_TOKEN)) return jsonWithCors(req, { ok: false, error: "unauthorized" }, 401);
       return handleRecords(req, env, url);
+    }
+
+    // 리포트 실험 수동 실행: ADMIN_TOKEN이 있어야 해요 (조회 토큰과 따로)
+    if (url.pathname === "/admin/reports/run") {
+      if (req.method !== "POST") return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      if (!isAuthorized(req, env.ADMIN_TOKEN)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+      const week = url.searchParams.get("week");
+      const version = url.searchParams.get("version") ?? "v0";
+      const model = url.searchParams.get("model") ?? DEFAULT_MODEL;
+      if (!isMonday(week)) return Response.json({ ok: false, error: "week는 월요일 날짜(YYYY-MM-DD)여야 해요" }, { status: 400 });
+      if (version !== "v0") return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
+      return Response.json({ ok: true, ...(await runV0(env, week, model)) });
     }
 
     // 웹훅: 주소에 비밀값이 있어야 열려요
@@ -40,10 +59,14 @@ export default {
       return handleHealth(req, env);
     }
 
+	// HC 웹훅은 로그인을 못하니까, 비밀 주소를 아는 사람만 보낼 수 있게 한 것.
+	// 비밀값으로 요청보내면, github로 보내기
     if (url.pathname === githubPath || url.pathname === `${githubPath}/backfill`) {
       return handleGithub(req, env, url);
     }
 
+	//
     return new Response("not found", { status: 404 });
   },
+  // 이 객체가 Worker 형식에 맞는지 TypeScript가 검사 -> env.DB에 자동완성됨
 } satisfies ExportedHandler<AppEnv>;

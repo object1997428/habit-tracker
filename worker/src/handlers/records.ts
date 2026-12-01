@@ -5,6 +5,7 @@
  *   - SELECT 5개를 batch 한 번으로 보내서 DB 왕복을 줄여요.
  *   - 수면 단계는 줄마다 보내지 않고 단계별 합계(초)로 묶어서 보내요. 화면에서 바로 쓰기 좋게.
  *   - 운동은 짧은 걷기도 전부 보내요. 거르는 기준은 리포트 단계에서 정해요.
+ *   - 수면·운동은 중복을 거른 뷰(*_dedup)에서 읽어요. 같은 기록이 삼성헬스·Health Sync로 두 번 와서요.
  */
 import type { AppEnv } from "../types";
 import { jsonWithCors } from "../lib/cors";
@@ -42,15 +43,15 @@ export async function handleRecords(req: Request, env: AppEnv, url: URL): Promis
   try {
     const [sleep, stageSums, exercise, activity, algo] = await env.DB.batch([
       env.DB.prepare(
-        "SELECT id, start_at, end_at, duration_sec FROM sleep_sessions WHERE local_date = ? ORDER BY start_at",
+        "SELECT id, start_at, end_at, duration_sec FROM sleep_sessions_dedup WHERE local_date = ? ORDER BY start_at",
       ).bind(date),
       env.DB.prepare(
         `SELECT session_id, stage, SUM(duration_sec) AS total FROM sleep_stages
-         WHERE session_id IN (SELECT id FROM sleep_sessions WHERE local_date = ?)
+         WHERE session_id IN (SELECT id FROM sleep_sessions_dedup WHERE local_date = ?)
          GROUP BY session_id, stage`,
       ).bind(date),
       env.DB.prepare(
-        "SELECT id, type, start_at, end_at, duration_sec FROM exercise_sessions WHERE local_date = ? ORDER BY start_at",
+        "SELECT id, type, start_at, end_at, duration_sec FROM exercise_sessions_dedup WHERE local_date = ? ORDER BY start_at",
       ).bind(date),
       env.DB.prepare("SELECT active_calories FROM daily_activity WHERE local_date = ?").bind(date),
       env.DB.prepare(

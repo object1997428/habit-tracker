@@ -8,6 +8,7 @@
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
  *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b&model=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
+ *   POST /admin/reprocess                 → handlers/reprocess.ts (원본 다시 처리, ADMIN_TOKEN 필요)
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
@@ -18,6 +19,7 @@ import { isAuthorized } from "./lib/auth";
 import { runV0 } from "./reports/v0";
 import { runV1 } from "./reports/v1";
 import { isMonday } from "./reports/data";
+import { reprocessHealth } from "./handlers/reprocess";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
@@ -48,6 +50,13 @@ export default {
       if (version === "v1a") return Response.json({ ok: true, ...(await runV1(env, week, model, "a")) });
       if (version === "v1b") return Response.json({ ok: true, ...(await runV1(env, week, model, "b")) });
       return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
+    }
+
+    // 원본 다시 처리: raw_events의 삼성헬스 원본을 지금 코드로 다시 저장 (ADMIN_TOKEN 필요)
+    if (url.pathname === "/admin/reprocess") {
+      if (req.method !== "POST") return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      if (!isAuthorized(req, env.ADMIN_TOKEN)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+      return Response.json({ ok: true, ...(await reprocessHealth(env)) });
     }
 
     // 웹훅: 주소에 비밀값이 있어야 열려요

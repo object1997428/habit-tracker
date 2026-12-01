@@ -9,6 +9,7 @@
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
  *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b&model=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  *   POST /admin/reprocess                 → handlers/reprocess.ts (원본 다시 처리, ADMIN_TOKEN 필요)
+ *   GET  /admin/metrics?week=YYYY-MM-DD   → reports/metrics.ts (한 주 지표 계산만, LLM 없음, ADMIN_TOKEN 필요)
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
@@ -20,6 +21,7 @@ import { runV0 } from "./reports/v0";
 import { runV1 } from "./reports/v1";
 import { isMonday } from "./reports/data";
 import { reprocessHealth } from "./handlers/reprocess";
+import { computeWeekMetrics } from "./reports/metrics";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
@@ -50,6 +52,15 @@ export default {
       if (version === "v1a") return Response.json({ ok: true, ...(await runV1(env, week, model, "a")) });
       if (version === "v1b") return Response.json({ ok: true, ...(await runV1(env, week, model, "b")) });
       return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
+    }
+
+    // 한 주 지표 계산 결과만 보기 (LLM 없음): 코드 계산이 SQL 정답과 맞는지 확인용 (ADMIN_TOKEN 필요)
+    if (url.pathname === "/admin/metrics") {
+      if (req.method !== "GET") return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      if (!isAuthorized(req, env.ADMIN_TOKEN)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+      const week = url.searchParams.get("week");
+      if (!isMonday(week)) return Response.json({ ok: false, error: "week는 월요일 날짜(YYYY-MM-DD)여야 해요" }, { status: 400 });
+      return Response.json({ ok: true, ...(await computeWeekMetrics(env, week)) });
     }
 
     // 원본 다시 처리: raw_events의 삼성헬스 원본을 지금 코드로 다시 저장 (ADMIN_TOKEN 필요)

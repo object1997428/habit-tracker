@@ -11,60 +11,24 @@
  *      "가장 많이 차이 나는 두 날"의 시각 차이가 잠든 시각·깬 시각 모두 3시간 이내면 규칙적.
  *      두 시각의 차이 = (그냥 뺀 값)과 (24시간 − 그 값) 중 작은 쪽 (자정에서 숫자가 끊기는 문제 때문).
  *      밤샌 날은 계산에서 빼고 따로 세요.
+ *      (m2, 12/2) 잠든 시각에는 "실제로 잠든 날짜"를, 깬 시각에는 "깬 날짜"를 붙여요.
+ *      m1은 둘 다 깬 날짜를 붙여서, LLM이 "11/26 19:19 취침"(실제 11/25 저녁)이라고 옮겼어요.
  *   ③ 운동: 5분 이상만(exercise_sessions_dedup). 운동한 날 수, 합계(분).
  *   ④ 활동 칼로리: 한 주 합계 ÷ 7. 기록이 있는 날 수도 같이(7이 아니면 동기화 누락 의심).
  *   ⑤ 알고리즘: 풀이 기록 수, 서로 다른 문제 수, 푼 날 수.
+ *   ⑥ 관계(F5): 최근 4주로 계산 → relations.ts
  */
 import type { AppEnv } from "../types";
 import { sundayOf } from "./data";
+import { computeRelations } from "./relations";
+import { kstClock, round2, widestPair } from "../lib/clock";
 
-export const METRICS_VERSION = "m1-2026-12-01";
+export const METRICS_VERSION = "m3-2026-12-03"; // m3: 낮잠 정의 변경(relations.ts)
 
-const DAY_MIN = 24 * 60;
 const REGULAR_LIMIT_MIN = 3 * 60; // 규칙성 기준: 3시간
 const MIN_EXERCISE_SEC = 5 * 60; // 운동 최소 시간: 5분
 
-const round2 = (x: number) => Math.round(x * 100) / 100;
-
-/** UTC ISO 시각 → 한국 시간 "HH:MM"과 자정부터 몇 분 */
-function kstClock(iso: string) {
-  const d = new Date(Date.parse(iso) + 9 * 3600e3);
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  return { hhmm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, min: h * 60 + m };
-}
-
-/** 두 시계 시각의 차이(분): 그냥 뺀 값과 24시간 − 그 값 중 작은 쪽. 23:00과 01:00 → 120분 */
-export function clockDiffMin(a: number, b: number): number {
-  const d = Math.abs(a - b) % DAY_MIN;
-  return Math.min(d, DAY_MIN - d);
-}
-
-interface ClockPoint {
-  date: string;
-  hhmm: string;
-  min: number;
-}
-
-/** 가장 많이 차이 나는 두 날 (기록이 2일 미만이면 null) */
-function widestPair(points: ClockPoint[]) {
-  if (points.length < 2) return null;
-  let best = { a: points[0], b: points[1], diff: -1 };
-  for (let i = 0; i < points.length; i++) {
-    for (let j = i + 1; j < points.length; j++) {
-      const diff = clockDiffMin(points[i].min, points[j].min);
-      if (diff > best.diff) best = { a: points[i], b: points[j], diff };
-    }
-  }
-  return {
-    a: { date: best.a.date, time: best.a.hhmm },
-    b: { date: best.b.date, time: best.b.hhmm },
-    diff_min: best.diff,
-    diff_hours: round2(best.diff / 60),
-  };
-}
-
-interface SleepRow { start_at: string; end_at: string; duration_sec: number; local_date: string }
+export interface SleepRow { start_at: string; end_at: string; duration_sec: number; local_date: string }
 interface ExerciseRow { local_date: string; type: number; duration_sec: number; start_at: string }
 interface ActivityRow { local_date: string; active_calories: number | null }
 interface AlgoRow { local_date: string; level: string; title: string }
@@ -102,7 +66,7 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
   });
 
   /* ② 규칙성 (밤샌 날은 빼고) */
-  const bedPair = widestPair(daily.map((d) => ({ date: d.date, hhmm: d.main_bed.hhmm, min: d.main_bed.min })));
+  const bedPair = widestPair(daily.map((d) => ({ date: d.main_bed.date, hhmm: d.main_bed.hhmm, min: d.main_bed.min })));
   const wakePair = widestPair(daily.map((d) => ({ date: d.date, hhmm: d.main_wake.hhmm, min: d.main_wake.min })));
   const isRegular =
     bedPair && wakePair ? bedPair.diff_min <= REGULAR_LIMIT_MIN && wakePair.diff_min <= REGULAR_LIMIT_MIN : null;
@@ -130,6 +94,7 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
         date: d.date,
         total_hours: d.total_hours,
         sessions: d.sessions,
+        main_bed_date: d.main_bed.date,
         main_bed: d.main_bed.hhmm,
         main_wake: d.main_wake.hhmm,
       })),
@@ -155,5 +120,6 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
       distinct_problems: new Set(solves.map((s) => `${s.level}|${s.title}`)).size,
       solve_days: new Set(solves.map((s) => s.local_date)).size,
     },
+    relations: await computeRelations(env, weekStart),
   };
 }

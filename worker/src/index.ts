@@ -7,7 +7,7 @@
  *   POST /github/<HOOK_SECRET>            → handlers/github.ts (GitHub push)
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
- *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b|v2|rule&model=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
+ *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b|v2|rule&model=…&timeout_ms=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  *   POST /admin/reprocess                 → handlers/reprocess.ts (원본 다시 처리, ADMIN_TOKEN 필요)
  *   GET  /admin/metrics?week=YYYY-MM-DD   → reports/metrics.ts (한 주 지표 계산만, LLM 없음, ADMIN_TOKEN 필요)
  */
@@ -50,10 +50,15 @@ export default {
       const version = url.searchParams.get("version") ?? "v0";
       const model = url.searchParams.get("model") ?? DEFAULT_MODEL;
       if (!isMonday(week)) return Response.json({ ok: false, error: "week는 월요일 날짜(YYYY-MM-DD)여야 해요" }, { status: 400 });
+      // 3단계: 타임아웃을 일부러 짧게 줘서 실패를 재현하는 테스트용. 안 넘기면 기본값(15초)
+      const timeoutParam = url.searchParams.get("timeout_ms");
+      const timeoutMs = timeoutParam === null ? undefined : Number(timeoutParam);
+      if (timeoutMs !== undefined && !(Number.isInteger(timeoutMs) && timeoutMs > 0))
+        return Response.json({ ok: false, error: "timeout_ms는 1 이상의 정수(ms)여야 해요" }, { status: 400 });
       if (version === "v0") return Response.json({ ok: true, ...(await runV0(env, week, model)) });
       if (version === "v1a") return Response.json({ ok: true, ...(await runV1(env, week, model, "a")) });
       if (version === "v1b") return Response.json({ ok: true, ...(await runV1(env, week, model, "b")) });
-      if (version === "v2") return Response.json({ ok: true, ...(await runV2(env, week, model)) });
+      if (version === "v2") return Response.json({ ok: true, ...(await runV2(env, week, model, timeoutMs)) });
       if (version === "rule") return Response.json({ ok: true, ...(await runRule(env, week)) });
       return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
     }

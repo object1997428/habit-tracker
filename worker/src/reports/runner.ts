@@ -16,10 +16,11 @@ export async function runAndSave(
     model: string;
     prompt: string;
     generationConfig?: Record<string, unknown>; // 1b처럼 API 옵션을 붙일 때
+    timeoutMs?: number; // 3단계: 안 넘기면 callGemini의 기본값(15초)
     rows: Record<string, number>;
   },
 ) {
-  const r = await callGemini(env.GEMINI_API_KEY ?? "", opts.model, opts.prompt, opts.generationConfig);
+  const r = await callGemini(env.GEMINI_API_KEY ?? "", opts.model, opts.prompt, opts.generationConfig, opts.timeoutMs);
 
   const saved = await env.DB.prepare(
     `INSERT INTO report_runs (week_start, version, model, model_version, prompt, response_raw, output_text,

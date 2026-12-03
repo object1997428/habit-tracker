@@ -55,7 +55,7 @@ const RESPONSE_SCHEMA = {
   required: ["summary", "sleep", "relations", "suggestions"],
 };
 
-export async function runV2(env: AppEnv, weekStart: string, model: string) {
+export async function runV2(env: AppEnv, weekStart: string, model: string, timeoutMs?: number) {
   const m = await computeWeekMetrics(env, weekStart);
 
   // 운동 type 코드는 빼고 날짜·시간만 넘겨요
@@ -71,6 +71,7 @@ export async function runV2(env: AppEnv, weekStart: string, model: string) {
     model,
     prompt,
     generationConfig: { responseMimeType: "application/json", responseJsonSchema: RESPONSE_SCHEMA },
+    timeoutMs,
     rows: {
       sleep_sessions: m.sleep.sessions,
       exercise_sessions: m.exercise.sessions.length,

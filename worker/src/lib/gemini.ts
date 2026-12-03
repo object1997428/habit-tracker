@@ -1,8 +1,10 @@
 /**
  * Gemini API 호출 — SDK 없이 fetch로 직접 (POST …/models/<모델>:generateContent)
  *
- * 0단계라서 일부러 대처를 넣지 않았어요: 타임아웃 없음, 재시도 없음, 응답 형식 검사 없음.
- * 대신 무슨 일이 있었는지는 전부 돌려줘요(원문, 상태 코드, 토큰 수, 걸린 시간). 호출한 쪽이 그대로 저장해요.
+ * 추가: 타임아웃
+ * 정상 응답은 2.2~5초 였기 때문에, 타임아웃은 15초로 잡음.
+ * 
+ * 무슨 일이 있었는지는 전부 돌려줘요(원문, 상태 코드, 토큰 수, 걸린 시간). 호출한 쪽이 그대로 저장해요.
  *
  * model이 "mock"이면 진짜로 부르지 않고 가짜 응답을 돌려줘요. 하루 호출 한도를 아끼면서 코드만 테스트할 때 써요.
  */
@@ -41,6 +43,7 @@ export async function callGemini(
   model: string,
   prompt: string,
   generationConfig?: Record<string, unknown>,
+  timeoutMs: number = 15_000,
 ): Promise<GeminiResult> {
   const started = Date.now();
   let httpStatus: number | null = null;
@@ -58,6 +61,7 @@ export async function callGemini(
     } else {
       const res = await fetch(`${BASE}/${model}:generateContent`, {
         method: "POST",
+        signal: AbortSignal.timeout(timeoutMs),
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
@@ -69,6 +73,11 @@ export async function callGemini(
     }
   } catch (err) {
     // 응답 자체를 못 받은 경우 (네트워크 오류 등)
+
+    if(err instanceof Error && err.name === "TimeoutError"){
+      return empty(started, null, null, `${timeoutMs}ms 이상 응답을 받지 못함`);
+    }
+
     return empty(started, null, null, `fetch 실패: ${String(err)}`);
   }
 

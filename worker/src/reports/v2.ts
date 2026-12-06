@@ -17,6 +17,7 @@
 import type { AppEnv } from "../types";
 import { computeWeekMetrics, METRICS_VERSION } from "./metrics";
 import { runAndSave } from "./runner";
+import { validateReport } from "./validate";
 
 export const PROMPT_V2 = `다음은 코드로 계산한 내 지난주 수면·운동·공부 지표야. 시각은 모두 한국 시간이야.
 숫자를 다시 계산하지 말고, 주어진 숫자만 근거로 주간 리포트를 써줘.
@@ -72,6 +73,8 @@ export async function runV2(env: AppEnv, weekStart: string, model: string, timeo
     prompt,
     generationConfig: { responseMimeType: "application/json", responseJsonSchema: RESPONSE_SCHEMA },
     timeoutMs,
+    // 3단계 ③: 답 안의 숫자가 넘겨준 지표에 있는지, 관계·제안 개수를 지켰는지 검사 (기록만, 고치지 않음)
+    validate: (text: string) => validateReport(text, metrics),
     rows: {
       sleep_sessions: m.sleep.sessions,
       exercise_sessions: m.exercise.sessions.length,

@@ -7,6 +7,7 @@ import { DEMO_WEEKS, loadReport, readSavedToken, saveToken, type Mode } from './
 import { addDays, lastWeekMonday, short } from './dates'
 import type { WeeklyReport } from './types'
 import { ReportView } from './components/ReportView'
+import { Compare } from './components/Compare'
 
 /** 불러온 결과. key가 지금 고른 모드·주·토큰과 다르면 아직 불러오는 중이에요 */
 type Result = { key: string } & ({ kind: 'error'; message: string } | { kind: 'done'; report: WeeklyReport })
@@ -17,6 +18,7 @@ export default function App() {
   const [week, setWeek] = useState(() => (readSavedToken() ? lastWeekMonday() : DEMO_WEEKS[DEMO_WEEKS.length - 1]))
   const [result, setResult] = useState<Result | null>(null)
   const [simulateFail, setSimulateFail] = useState(false) // 데모 전용: LLM이 실패했을 때 화면 보기
+  const [view, setView] = useState<'report' | 'compare'>('report')
   const key = `${mode}|${week}|${token}`
 
   // 모드·주·토큰이 바뀔 때마다 다시 불러와요. ignore: 늦게 도착한 이전 응답이 화면을 덮지 않게
@@ -42,12 +44,19 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <h1>주간 리포트</h1>
+        <h1>습관 트래커</h1>
         <div className="mode">
-          <button className={mode === 'demo' ? 'on' : ''} onClick={() => switchMode('demo')}>데모</button>
-          <button className={mode === 'live' ? 'on' : ''} onClick={() => switchMode('live')}>실제</button>
+          <button className={view === 'report' ? 'on' : ''} onClick={() => setView('report')}>주간 리포트</button>
+          <button className={view === 'compare' ? 'on' : ''} onClick={() => setView('compare')}>단계별 비교</button>
         </div>
       </header>
+
+      {view === 'compare' ? <Compare /> : (
+      <>
+      <div className="mode modes-row">
+          <button className={mode === 'demo' ? 'on' : ''} onClick={() => switchMode('demo')}>데모</button>
+          <button className={mode === 'live' ? 'on' : ''} onClick={() => switchMode('live')}>실제</button>
+      </div>
 
       {mode === 'live' && <TokenInput token={token} onChange={(t) => { saveToken(t); setToken(t) }} />}
 
@@ -85,6 +94,8 @@ export default function App() {
             <ReportView r={mode === 'demo' && simulateFail ? withFailedAi(result.report) : result.report} />
           )}
         </>
+      )}
+      </>
       )}
     </div>
   )

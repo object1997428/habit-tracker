@@ -65,6 +65,8 @@ export async function runV2(env: AppEnv, weekStart: string, model: string, timeo
   const metrics = {
     ...m,
     exercise: { ...m.exercise, sessions: m.exercise.sessions.map(({ date, weekday, minutes }) => ({ date, weekday, minutes })) },
+    // 화면 타임라인용 조각(segments)은 그림 위치라 LLM에는 넘기지 않아요 (m6)
+    sleep: { ...m.sleep, daily: m.sleep.daily.map(({ segments: _segments, ...d }) => d) },
   };
 
   const prompt = `${PROMPT_V2}\n\n${JSON.stringify(metrics)}`;

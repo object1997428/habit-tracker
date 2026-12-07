@@ -24,7 +24,7 @@ import { sundayOf } from "./data";
 import { computeRelations } from "./relations";
 import { kstClock, round2, widestPair, weekdayKo, withWeekday } from "../lib/clock";
 
-export const METRICS_VERSION = "m5-2026-12-07"; // m3: 낮잠 정의 변경, m4: 관계마다 차이 값 추가(relations.ts), m5: 날짜마다 요일
+export const METRICS_VERSION = "m6-2026-12-07"; // m3: 낮잠 정의 변경, m4: 관계마다 차이 값 추가(relations.ts), m5: 날짜마다 요일, m6: 그날 잠 전부(화면 타임라인용)
 
 const REGULAR_LIMIT_MIN = 3 * 60; // 규칙성 기준: 3시간
 const MIN_EXERCISE_SEC = 5 * 60; // 운동 최소 시간: 5분
@@ -33,6 +33,28 @@ export interface SleepRow { start_at: string; end_at: string; duration_sec: numb
 interface ExerciseRow { local_date: string; type: number; duration_sec: number; start_at: string }
 interface ActivityRow { local_date: string; active_calories: number | null }
 interface AlgoRow { local_date: string; level: string; title: string }
+
+/** 화면 타임라인 기준: 깬 날 전날 18:00(한국 시간)부터 30시간 */
+const TIMELINE_START_HOUR = 18;
+const TIMELINE_MIN = 30 * 60;
+
+/**
+ * 잠 하나를 화면 타임라인용 조각으로 (m6, 12/7)
+ * from_min/to_min = 깬 날 전날 18:00부터 몇 분째인지. 타임라인 밖은 잘라요.
+ * 숫자 계산이 아니라 그림 위치라서 LLM에는 넘기지 않아요 (v2.ts에서 빼요).
+ */
+function segment(s: SleepRow, wakeDate: string, main: boolean) {
+  const origin = Date.parse(`${wakeDate}T00:00:00+09:00`) - (24 - TIMELINE_START_HOUR) * 3600e3;
+  const clamp = (x: number) => Math.min(Math.max(x, 0), TIMELINE_MIN);
+  return {
+    main,
+    bed: kstClock(s.start_at).hhmm,
+    wake: kstClock(s.end_at).hhmm,
+    hours: round2(s.duration_sec / 3600),
+    from_min: clamp(Math.round((Date.parse(s.start_at) - origin) / 60000)),
+    to_min: clamp(Math.round((Date.parse(s.end_at) - origin) / 60000)),
+  };
+}
 
 export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
   const weekEnd = sundayOf(weekStart);
@@ -63,6 +85,7 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
       sessions: list.length,
       main_bed: kstClock(main.start_at),
       main_wake: kstClock(main.end_at),
+      segments: list.map((x) => segment(x, date, x === main)),
     };
   });
 
@@ -100,6 +123,7 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
         main_bed_weekday: weekdayKo(d.main_bed.date),
         main_bed: d.main_bed.hhmm,
         main_wake: d.main_wake.hhmm,
+        segments: d.segments,
       })),
     },
     regularity: {

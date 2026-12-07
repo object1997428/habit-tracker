@@ -23,6 +23,8 @@ export interface Metrics {
       main_bed_date?: string
       main_bed: string
       main_wake: string
+      /** 그날 잠 전부 (지표 m6부터). from_min/to_min = 깬 날 전날 18:00부터 몇 분째 */
+      segments?: { main: boolean; bed: string; wake: string; hours: number; from_min: number; to_min: number }[]
     }[]
   }
   regularity: {

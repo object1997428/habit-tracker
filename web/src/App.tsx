@@ -16,6 +16,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(() => (readSavedToken() ? 'live' : 'demo'))
   const [week, setWeek] = useState(() => (readSavedToken() ? lastWeekMonday() : DEMO_WEEKS[DEMO_WEEKS.length - 1]))
   const [result, setResult] = useState<Result | null>(null)
+  const [simulateFail, setSimulateFail] = useState(false) // 데모 전용: LLM이 실패했을 때 화면 보기
   const key = `${mode}|${week}|${token}`
 
   // 모드·주·토큰이 바뀔 때마다 다시 불러와요. ignore: 늦게 도착한 이전 응답이 화면을 덮지 않게
@@ -64,7 +65,15 @@ export default function App() {
         )}
       </nav>
 
-      {mode === 'demo' && <p className="muted small">저장해 둔 실제 리포트예요. 개인 기록이라 실시간 데이터는 토큰이 있어야 볼 수 있어요.</p>}
+      {mode === 'demo' && (
+        <>
+          <p className="muted small">저장해 둔 실제 리포트예요. 개인 기록이라 실시간 데이터는 토큰이 있어야 볼 수 있어요.</p>
+          <label className="simulate">
+            <input type="checkbox" checked={simulateFail} onChange={(e) => setSimulateFail(e.target.checked)} />
+            AI가 실패한 경우 보기 <span className="muted">(같은 주, AI 결과만 지운 상태)</span>
+          </label>
+        </>
+      )}
 
       {needToken ? (
         <p className="notice">실제 모드는 조회 토큰이 필요해요.</p>
@@ -72,11 +81,22 @@ export default function App() {
         <>
           {result?.key !== key && <p className="muted">불러오는 중…</p>}
           {result?.key === key && result.kind === 'error' && <p className="notice">{result.message}</p>}
-          {result?.key === key && result.kind === 'done' && <ReportView r={result.report} />}
+          {result?.key === key && result.kind === 'done' && (
+            <ReportView r={mode === 'demo' && simulateFail ? withFailedAi(result.report) : result.report} />
+          )}
         </>
       )}
     </div>
   )
+}
+
+/**
+ * 실패 격리를 데모에서 보여주려고, 저장된 리포트의 AI 칸만 "실패"로 바꿔요.
+ * 서버에서도 LLM이 실패하면 똑같이 지표와 if문 문장은 남고 AI 칸만 이렇게 돼요 (worker/src/reports/generate.ts).
+ * 오류 문구는 타임아웃 기본값(15초)일 때 실제로 저장되는 문구와 같아요.
+ */
+function withFailedAi(r: WeeklyReport): WeeklyReport {
+  return { ...r, ai: { status: 'failed', report: null, error: '15000ms 이상 응답을 받지 못함', validation: null } }
 }
 
 function TokenInput({ token, onChange }: { token: string; onChange: (t: string) => void }) {

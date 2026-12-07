@@ -59,3 +59,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 .notice.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 ul { padding-left: 20px; margin: 4px 0; }
 footer { margin-top: 40px; }
+.simulate { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; margin: 4px 0 0; cursor: pointer; }

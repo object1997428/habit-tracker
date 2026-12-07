@@ -17,13 +17,14 @@
  *   ④ 활동 칼로리: 한 주 합계 ÷ 7. 기록이 있는 날 수도 같이(7이 아니면 동기화 누락 의심).
  *   ⑤ 알고리즘: 풀이 기록 수, 서로 다른 문제 수, 푼 날 수.
  *   ⑥ 관계(F5): 최근 4주로 계산 → relations.ts
+ *   ⑦ 요일(m5, 12/7): 날짜마다 요일(월~일)을 붙여요. LLM이 "주말에 운동"처럼 요일을 말할 때 직접 계산하지 않게.
  */
 import type { AppEnv } from "../types";
 import { sundayOf } from "./data";
 import { computeRelations } from "./relations";
-import { kstClock, round2, widestPair } from "../lib/clock";
+import { kstClock, round2, widestPair, weekdayKo, withWeekday } from "../lib/clock";
 
-export const METRICS_VERSION = "m4-2026-12-07"; // m3: 낮잠 정의 변경, m4: 관계마다 차이 값 추가(relations.ts)
+export const METRICS_VERSION = "m5-2026-12-07"; // m3: 낮잠 정의 변경, m4: 관계마다 차이 값 추가(relations.ts), m5: 날짜마다 요일
 
 const REGULAR_LIMIT_MIN = 3 * 60; // 규칙성 기준: 3시간
 const MIN_EXERCISE_SEC = 5 * 60; // 운동 최소 시간: 5분
@@ -92,9 +93,11 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
       sessions: sleeps.length,
       daily: daily.map((d) => ({
         date: d.date,
+        weekday: weekdayKo(d.date),
         total_hours: d.total_hours,
         sessions: d.sessions,
         main_bed_date: d.main_bed.date,
+        main_bed_weekday: weekdayKo(d.main_bed.date),
         main_bed: d.main_bed.hhmm,
         main_wake: d.main_wake.hhmm,
       })),
@@ -102,14 +105,14 @@ export async function computeWeekMetrics(env: AppEnv, weekStart: string) {
     regularity: {
       limit_hours: REGULAR_LIMIT_MIN / 60,
       is_regular: isRegular,
-      bed_widest: bedPair,
-      wake_widest: wakePair,
+      bed_widest: withWeekday(bedPair),
+      wake_widest: withWeekday(wakePair),
     },
     exercise: {
       min_minutes: MIN_EXERCISE_SEC / 60,
       exercise_days: exerciseDays.size,
       exercise_total_min: round2(exercises.reduce((sum, e) => sum + e.duration_sec, 0) / 60),
-      sessions: exercises.map((e) => ({ date: e.local_date, type: e.type, minutes: round2(e.duration_sec / 60) })),
+      sessions: exercises.map((e) => ({ date: e.local_date, weekday: weekdayKo(e.local_date), type: e.type, minutes: round2(e.duration_sec / 60) })),
     },
     activity: {
       avg_active_calories: round2(calSum / 7),

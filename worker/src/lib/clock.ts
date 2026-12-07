@@ -48,3 +48,16 @@ export function widestPair(points: ClockPoint[]) {
   };
 }
 
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** "2026-12-05" → "토". LLM이 요일을 스스로 계산하다 틀린 적이 있어서(0단계) 코드가 붙여줘요 */
+export function weekdayKo(date: string): string {
+  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+}
+
+/** 가장 차이 나는 두 날의 a·b에 요일을 붙여요 */
+export function withWeekday<T extends { a: { date: string }; b: { date: string } }>(pair: T | null) {
+  if (!pair) return null;
+  return { ...pair, a: { ...pair.a, weekday: weekdayKo(pair.a.date) }, b: { ...pair.b, weekday: weekdayKo(pair.b.date) } };
+}

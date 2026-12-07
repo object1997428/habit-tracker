@@ -24,6 +24,7 @@ export const PROMPT_V2 = `다음은 코드로 계산한 내 지난주 수면·�
 
 지표 읽는 법
 - sleep.avg_sleep_hours: 한 주 수면 합계 ÷ 7일. 기록이 없는 날은 밤을 새운 날(0시간)이야.
+- 날짜 옆의 weekday는 코드가 붙인 요일이야. 요일을 말할 때는 직접 계산하지 말고 이 값을 써.
 - sleep.daily: date는 깬 날짜 기준이야. main_bed/main_wake는 그날 가장 긴 잠의 잠든·깬 시각이고, 잠든 날짜는 main_bed_date야.
 - regularity.is_regular: 이미 정해진 결론이야. 가장 차이 나는 두 날의 잠든 시각, 깬 시각이 모두 limit_hours 이내면 규칙적이야. 이 결론을 바꾸지 말고 근거만 설명해줘.
 - exercise: min_minutes분 이상인 운동만 셌어.
@@ -63,7 +64,7 @@ export async function runV2(env: AppEnv, weekStart: string, model: string, timeo
   // 운동 type 코드는 빼고 날짜·시간만 넘겨요
   const metrics = {
     ...m,
-    exercise: { ...m.exercise, sessions: m.exercise.sessions.map(({ date, minutes }) => ({ date, minutes })) },
+    exercise: { ...m.exercise, sessions: m.exercise.sessions.map(({ date, weekday, minutes }) => ({ date, weekday, minutes })) },
   };
 
   const prompt = `${PROMPT_V2}\n\n${JSON.stringify(metrics)}`;

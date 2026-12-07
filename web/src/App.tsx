@@ -1,0 +1,91 @@
+/**
+ * 습관 트래커 주간 리포트 화면
+ * 위: 모드(데모/실제)와 주 선택 · 아래: 그 주 리포트
+ */
+import { useEffect, useState } from 'react'
+import { DEMO_WEEKS, loadReport, readSavedToken, saveToken, type Mode } from './api'
+import { addDays, lastWeekMonday, short } from './dates'
+import type { WeeklyReport } from './types'
+import { ReportView } from './components/ReportView'
+
+/** 불러온 결과. key가 지금 고른 모드·주·토큰과 다르면 아직 불러오는 중이에요 */
+type Result = { key: string } & ({ kind: 'error'; message: string } | { kind: 'done'; report: WeeklyReport })
+
+export default function App() {
+  const [token, setToken] = useState(readSavedToken)
+  const [mode, setMode] = useState<Mode>(() => (readSavedToken() ? 'live' : 'demo'))
+  const [week, setWeek] = useState(() => (readSavedToken() ? lastWeekMonday() : DEMO_WEEKS[DEMO_WEEKS.length - 1]))
+  const [result, setResult] = useState<Result | null>(null)
+  const key = `${mode}|${week}|${token}`
+
+  // 모드·주·토큰이 바뀔 때마다 다시 불러와요. ignore: 늦게 도착한 이전 응답이 화면을 덮지 않게
+  // 불러오는 중 표시는 따로 상태를 두지 않고, 결과의 key가 지금 key와 같은지로 판단해요
+  useEffect(() => {
+    if (mode === 'live' && !token) return // 토큰이 없으면 부르지 않아요 (안내는 아래 화면에서)
+    let ignore = false
+    loadReport(mode, week, token)
+      .then((report) => !ignore && setResult({ key, kind: 'done', report }))
+      .catch((e: Error) => !ignore && setResult({ key, kind: 'error', message: e.message }))
+    return () => {
+      ignore = true
+    }
+  }, [mode, week, token, key])
+
+  const needToken = mode === 'live' && !token
+
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setWeek(next === 'demo' ? DEMO_WEEKS[DEMO_WEEKS.length - 1] : lastWeekMonday())
+  }
+
+  return (
+    <div className="page">
+      <header>
+        <h1>주간 리포트</h1>
+        <div className="mode">
+          <button className={mode === 'demo' ? 'on' : ''} onClick={() => switchMode('demo')}>데모</button>
+          <button className={mode === 'live' ? 'on' : ''} onClick={() => switchMode('live')}>실제</button>
+        </div>
+      </header>
+
+      {mode === 'live' && <TokenInput token={token} onChange={(t) => { saveToken(t); setToken(t) }} />}
+
+      <nav className="weeks">
+        {mode === 'demo' ? (
+          DEMO_WEEKS.map((w) => (
+            <button key={w} className={w === week ? 'on' : ''} onClick={() => setWeek(w)}>{short(w)} 주</button>
+          ))
+        ) : (
+          <>
+            <button onClick={() => setWeek(addDays(week, -7))}>← 이전 주</button>
+            <span>{short(week)} 주</span>
+            <button onClick={() => setWeek(addDays(week, 7))} disabled={week >= lastWeekMonday()}>다음 주 →</button>
+          </>
+        )}
+      </nav>
+
+      {mode === 'demo' && <p className="muted small">저장해 둔 실제 리포트예요. 개인 기록이라 실시간 데이터는 토큰이 있어야 볼 수 있어요.</p>}
+
+      {needToken ? (
+        <p className="notice">실제 모드는 조회 토큰이 필요해요.</p>
+      ) : (
+        <>
+          {result?.key !== key && <p className="muted">불러오는 중…</p>}
+          {result?.key === key && result.kind === 'error' && <p className="notice">{result.message}</p>}
+          {result?.key === key && result.kind === 'done' && <ReportView r={result.report} />}
+        </>
+      )}
+    </div>
+  )
+}
+
+function TokenInput({ token, onChange }: { token: string; onChange: (t: string) => void }) {
+  const [draft, setDraft] = useState(token)
+  return (
+    <form className="token" onSubmit={(e) => { e.preventDefault(); onChange(draft.trim()) }}>
+      <input type="password" placeholder="조회 토큰 (이 브라우저에만 저장)" value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <button type="submit">저장</button>
+      {token && <button type="button" onClick={() => { setDraft(''); onChange('') }}>지우기</button>}
+    </form>
+  )
+}

@@ -52,8 +52,8 @@ const RESPONSE_SCHEMA = {
       },
       required: ["reason", "advice_next_week"],
     },
-    relations: { type: "array", items: { type: "string" } },
-    suggestions: { type: "array", items: { type: "string" } },
+    relations: { type: "array", items: { type: "string" }, maxItems: 3 }, // 개수 규칙을 생성할 때부터 강제 (검증은 안전망)
+    suggestions: { type: "array", items: { type: "string" }, maxItems: 3 },
   },
   required: ["summary", "sleep", "relations", "suggestions"],
 };

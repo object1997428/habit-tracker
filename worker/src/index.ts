@@ -7,7 +7,7 @@
  *   POST /github/<HOOK_SECRET>            → handlers/github.ts (GitHub push)
  *   GET  /github/<HOOK_SECRET>/backfill   → handlers/github.ts (지난 커밋 채우기)
  *   GET  /records?date=YYYY-MM-DD         → handlers/records.ts (조회 API, READ_TOKEN 필요)
- *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b|v2|rule&model=…&timeout_ms=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
+ *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b|v2|v3a|v3b|rule&model=…&timeout_ms=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  *   POST /admin/reprocess                 → handlers/reprocess.ts (원본 다시 처리, ADMIN_TOKEN 필요)
  *   GET  /admin/metrics?week=YYYY-MM-DD   → reports/metrics.ts (한 주 지표 계산만, LLM 없음, ADMIN_TOKEN 필요)
  *   GET  /reports?week=YYYY-MM-DD         → handlers/reports.ts (저장된 주간 리포트 조회, READ_TOKEN 필요)
@@ -24,6 +24,7 @@ import { runV0 } from "./reports/v0";
 import { runV1 } from "./reports/v1";
 import { runV2 } from "./reports/v2";
 import { runRule } from "./reports/rule";
+import { runV3 } from "./reports/v3";
 import { isMonday } from "./reports/data";
 import { reprocessHealth } from "./handlers/reprocess";
 import { computeWeekMetrics } from "./reports/metrics";
@@ -87,6 +88,8 @@ export default {
       if (version === "v1a") return Response.json({ ok: true, ...(await runV1(env, week, model, "a")) });
       if (version === "v1b") return Response.json({ ok: true, ...(await runV1(env, week, model, "b")) });
       if (version === "v2") return Response.json({ ok: true, ...(await runV2(env, week, model, timeoutMs)) });
+      if (version === "v3a" || version === "v3b")
+        return Response.json({ ok: true, ...(await runV3(env, week, model, version === "v3a" ? "a" : "b", timeoutMs)) });
       if (version === "rule") return Response.json({ ok: true, ...(await runRule(env, week)) });
       return Response.json({ ok: false, error: `아직 없는 버전: ${version}` }, { status: 400 });
     }

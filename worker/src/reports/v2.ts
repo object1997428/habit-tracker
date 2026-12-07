@@ -58,16 +58,20 @@ const RESPONSE_SCHEMA = {
   required: ["summary", "sleep", "relations", "suggestions"],
 };
 
-export async function runV2(env: AppEnv, weekStart: string, model: string, timeoutMs?: number) {
-  const m = await computeWeekMetrics(env, weekStart);
-
-  // 운동 type 코드는 빼고 날짜·시간만 넘겨요
-  const metrics = {
+/** LLM에 넘길 지표: 화면용·코드용 칸을 빼요 (v3도 같이 써요) */
+export function metricsForLlm(m: Awaited<ReturnType<typeof computeWeekMetrics>>) {
+  return {
     ...m,
+    // 운동 type 코드는 빼고 날짜·요일·시간만 넘겨요
     exercise: { ...m.exercise, sessions: m.exercise.sessions.map(({ date, weekday, minutes }) => ({ date, weekday, minutes })) },
     // 화면 타임라인용 조각(segments)은 그림 위치라 LLM에는 넘기지 않아요 (m6)
     sleep: { ...m.sleep, daily: m.sleep.daily.map(({ segments: _segments, ...d }) => d) },
   };
+}
+
+export async function runV2(env: AppEnv, weekStart: string, model: string, timeoutMs?: number) {
+  const m = await computeWeekMetrics(env, weekStart);
+  const metrics = metricsForLlm(m);
 
   const prompt = `${PROMPT_V2}\n\n${JSON.stringify(metrics)}`;
   return runAndSave(env, {

@@ -12,13 +12,13 @@
  *   warning : LLM 응답은 왔지만 검증에 걸림 → 화면에 보여주되 경고 표시 (12/6 결정)
  *   failed  : 재시도까지 응답을 못 받았거나 예외가 남 → 화면에 "AI 코멘트 생성 실패"
  *
- * 지금은 LLM 부분에 v2(전부 LLM)를 써요. 뼈대를 먼저 완성하고, 조언만 LLM이 쓰는 v3로 갈아 끼울 예정이에요.
+ * LLM 부분은 v3b예요(12/7). 사실·관계 문장은 if문(rule_json), LLM은 총평·조언·제안만. v2에서 바꿨어요.
  */
 import type { AppEnv } from "../types";
 import { nowIso, kDate } from "../lib/time";
 import { computeWeekMetrics } from "./metrics";
 import { buildRuleReport } from "./rule";
-import { runV2 } from "./v2";
+import { runV3 } from "./v3";
 
 /** 서비스용 모델. 실험에서 3.8 Flash는 503·타임아웃이 잦아서 Flash-Lite로 */
 export const REPORT_MODEL = "gemini-3.1-flash-lite";
@@ -61,7 +61,7 @@ export async function generateWeeklyReport(env: AppEnv, weekStart: string, model
   let validation: string | null = null;
   let runId: number | null = null;
   try {
-    const res = await runV2(env, weekStart, model, timeoutMs);
+    const res = await runV3(env, weekStart, model, "b", timeoutMs); // 12/7: v2 → v3b (사실은 if문, 조언만 LLM + 제약)
     runId = res.run_id;
     if (res.status === "ok" && res.report) {
       aiJson = res.report;

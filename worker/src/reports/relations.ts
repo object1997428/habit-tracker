@@ -17,6 +17,9 @@
  *   B. 그날 총 수면 5시간 미만(밤샌 날 포함)인 날 vs 아닌 날 → 다음 날 총 수면 평균
  *   C. 직전 주 수면이 끝나고 다음 주 수면이 시작하기 전에 낮잠이 있었나 → 다음 주 수면이 늦게 시작한 비율
  *   D. 이번 주 vs 직전 3주 평균 → 평균 수면, 늦게 잠든 날 수, 규칙성(가장 차이 나는 두 날의 시각 차이)
+ *   차이(m4, 12/7): A·B·C·D마다 두 값의 차이를 코드가 계산해서 같이 넘겨요.
+ *     11/30 주 리포트에서 LLM이 "직전 3주 대비 1.34시간 감소"(7.18 − 5.84)처럼 직접 뺐고,
+ *     숫자 검증(받은 숫자만 허용)에 걸렸어요. 검증을 느슨하게 하지 않고 계산을 코드로 옮겼어요.
  */
 import type { AppEnv } from "../types";
 import { sundayOf } from "./data";
@@ -47,6 +50,9 @@ function isNapStart(startIso: string) {
   const { min } = kstClock(startIso);
   return min >= NAP_FROM_MIN && min < NAP_TO_MIN;
 }
+
+/** 차이도 코드가 계산 (m4): 둘 중 하나라도 없으면(판단 보류) null */
+const diff = (a: number | null, b: number | null) => (a === null || b === null ? null : round2(a - b));
 
 /** 두 그룹 중 하나라도 3번 미만이면 판단 보류 */
 const status = (...ns: number[]) => (ns.every((n) => n >= MIN_N) ? "ok" : "insufficient");
@@ -133,6 +139,15 @@ export function relationsFromRows(rows: SleepRow[], weekStart: string, firstReco
     return dStatus === "ok" && xs.length ? round2(avg(xs)) : null;
   };
 
+  const napGroup = lateGroup(afterNap);
+  const noNapGroup = lateGroup(noNap);
+  const baselineAvg = {
+    avg_sleep_hours: mean((x) => x.avg_sleep_hours),
+    late_bed_days: mean((x) => x.late_bed_days),
+    bed_widest_hours: mean((x) => x.bed_widest_hours),
+    wake_widest_hours: mean((x) => x.wake_widest_hours),
+  };
+
   return {
     window: { start: from, end: weekEnd, days: dates.length, first_record: firstRecord },
     min_n: MIN_N,
@@ -146,26 +161,31 @@ export function relationsFromRows(rows: SleepRow[], weekStart: string, firstReco
       status: aStatus,
       late: { n: lateMains.length, avg_hours: hours(lateMains) },
       other: { n: otherMains.length, avg_hours: hours(otherMains) },
+      late_minus_other_hours: diff(hours(lateMains), hours(otherMains)),
     },
     short_sleep_next_day: {
       status: bStatus,
       short: { n: shortDays.length, avg_next_day_hours: nextHours(shortDays) },
       other: { n: okDays.length, avg_next_day_hours: nextHours(okDays) },
+      short_minus_other_hours: diff(nextHours(shortDays), nextHours(okDays)),
     },
     nap_then_late_bed: {
       status: cStatus,
-      after_nap: lateGroup(afterNap),
-      no_nap: lateGroup(noNap),
+      after_nap: napGroup,
+      no_nap: noNapGroup,
+      after_minus_no_nap_rate: diff(napGroup.late_rate, noNapGroup.late_rate),
     },
     this_week_vs_baseline: {
       status: dStatus,
       baseline_weeks: prevWeeks.length,
       this_week: thisWeek,
-      baseline_avg: {
-        avg_sleep_hours: mean((x) => x.avg_sleep_hours),
-        late_bed_days: mean((x) => x.late_bed_days),
-        bed_widest_hours: mean((x) => x.bed_widest_hours),
-        wake_widest_hours: mean((x) => x.wake_widest_hours),
+      baseline_avg: baselineAvg,
+      // 이번 주 − 직전 3주 평균 (음수면 이번 주가 더 작음)
+      this_minus_baseline: {
+        avg_sleep_hours: diff(thisWeek.avg_sleep_hours, baselineAvg.avg_sleep_hours),
+        late_bed_days: diff(thisWeek.late_bed_days, baselineAvg.late_bed_days),
+        bed_widest_hours: diff(thisWeek.bed_widest_hours, baselineAvg.bed_widest_hours),
+        wake_widest_hours: diff(thisWeek.wake_widest_hours, baselineAvg.wake_widest_hours),
       },
     },
   };

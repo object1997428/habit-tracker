@@ -23,7 +23,7 @@ import { sundayOf } from "./data";
 import { computeRelations } from "./relations";
 import { kstClock, round2, widestPair } from "../lib/clock";
 
-export const METRICS_VERSION = "m3-2026-12-03"; // m3: 낮잠 정의 변경(relations.ts)
+export const METRICS_VERSION = "m4-2026-12-07"; // m3: 낮잠 정의 변경, m4: 관계마다 차이 값 추가(relations.ts)
 
 const REGULAR_LIMIT_MIN = 3 * 60; // 규칙성 기준: 3시간
 const MIN_EXERCISE_SEC = 5 * 60; // 운동 최소 시간: 5분

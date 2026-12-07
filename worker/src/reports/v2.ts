@@ -34,6 +34,7 @@ export const PROMPT_V2 = `다음은 코드로 계산한 내 지난주 수면·�
   - short_sleep_next_day: 5시간 미만 잔 날과 아닌 날의, 다음 날 총 수면 평균.
   - nap_then_late_bed: 낮잠이 있었을 때와 없었을 때, 그다음 주 수면이 늦게 시작한 비율.
   - this_week_vs_baseline: 이번 주와 직전 3주 평균의 비교.
+  - 두 값의 차이(…_minus_…, this_minus_baseline)도 계산해서 넣어 뒀어. 차이를 말할 때는 직접 빼지 말고 이 값을 써.
   - n은 각 그룹에 들어간 횟수야. status가 "insufficient"면 표본이 min_n보다 적어서 판단을 보류한 거니, 그 관계로는 결론을 내지 마.
 - relations에서 눈에 띄는 것을 골라 relations 항목에 쓰고, 수면 조언과 다음 주 제안의 근거로 써줘.`;
 

@@ -10,6 +10,9 @@
  *   POST /admin/reports/run?week=YYYY-MM-DD&version=v0|v1a|v1b|v2|rule&model=…&timeout_ms=… → reports/ (리포트 실험 수동 실행, ADMIN_TOKEN 필요)
  *   POST /admin/reprocess                 → handlers/reprocess.ts (원본 다시 처리, ADMIN_TOKEN 필요)
  *   GET  /admin/metrics?week=YYYY-MM-DD   → reports/metrics.ts (한 주 지표 계산만, LLM 없음, ADMIN_TOKEN 필요)
+ *   GET  /reports?week=YYYY-MM-DD         → handlers/reports.ts (저장된 주간 리포트 조회, READ_TOKEN 필요)
+ *   POST /admin/reports/generate?week=…   → reports/generate.ts (주간 리포트 수동 생성·재생성, ADMIN_TOKEN 필요, 테스트용 model·timeout_ms)
+ *   Cron (wrangler.jsonc triggers)        → scheduled() → 지난주 리포트 자동 생성
  */
 import type { AppEnv } from "./types";
 import { handleHealth } from "./handlers/health";
@@ -24,6 +27,8 @@ import { runRule } from "./reports/rule";
 import { isMonday } from "./reports/data";
 import { reprocessHealth } from "./handlers/reprocess";
 import { computeWeekMetrics } from "./reports/metrics";
+import { handleReports } from "./handlers/reports";
+import { generateWeeklyReport, lastWeekMonday } from "./reports/generate";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
@@ -40,6 +45,29 @@ export default {
       if (req.method !== "GET") return jsonWithCors(req, { ok: false, error: "method not allowed" }, 405);
       if (!isAuthorized(req, env.READ_TOKEN)) return jsonWithCors(req, { ok: false, error: "unauthorized" }, 401);
       return handleRecords(req, env, url);
+    }
+
+    // 주간 리포트 조회: /records와 같은 방식 (CORS + READ_TOKEN)
+    if (url.pathname === "/reports") {
+      if (req.method === "OPTIONS") return preflight(req);
+      if (req.method !== "GET") return jsonWithCors(req, { ok: false, error: "method not allowed" }, 405);
+      if (!isAuthorized(req, env.READ_TOKEN)) return jsonWithCors(req, { ok: false, error: "unauthorized" }, 401);
+      return handleReports(req, env, url);
+    }
+
+    // 주간 리포트 수동 생성·재생성: Cron과 같은 함수를 불러요. 같은 주는 덮어써요 (ADMIN_TOKEN 필요)
+    if (url.pathname === "/admin/reports/generate") {
+      if (req.method !== "POST") return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      if (!isAuthorized(req, env.ADMIN_TOKEN)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+      const week = url.searchParams.get("week");
+      if (!isMonday(week)) return Response.json({ ok: false, error: "week는 월요일 날짜(YYYY-MM-DD)여야 해요" }, { status: 400 });
+      // 테스트용: model(예: mock), timeout_ms(예: 1)로 일부러 실패를 만들 수 있어요. 안 주면 Cron과 똑같이 동작
+      const genModel = url.searchParams.get("model") ?? undefined;
+      const genTimeout = url.searchParams.get("timeout_ms");
+      const genTimeoutMs = genTimeout === null ? undefined : Number(genTimeout);
+      if (genTimeoutMs !== undefined && !(Number.isInteger(genTimeoutMs) && genTimeoutMs > 0))
+        return Response.json({ ok: false, error: "timeout_ms는 1 이상의 정수(ms)여야 해요" }, { status: 400 });
+      return Response.json({ ok: true, ...(await generateWeeklyReport(env, week, genModel, genTimeoutMs)) });
     }
 
     // 리포트 실험 수동 실행: ADMIN_TOKEN이 있어야 해요 (조회 토큰과 따로)
@@ -100,6 +128,15 @@ export default {
 
 	//
     return new Response("not found", { status: 404 });
+  },
+
+  // Cron이 정해진 시각에 이 함수를 불러줘요 (요청이 아니라 시간이 계기)
+  // waitUntil: 리포트 생성(LLM 호출 포함)이 끝날 때까지 Worker를 살려 두라는 뜻이에요
+  async scheduled(controller, env, ctx) {
+    const week = lastWeekMonday(new Date(controller.scheduledTime));
+    ctx.waitUntil(
+      generateWeeklyReport(env, week).then((r) => console.log("weekly report", JSON.stringify(r))),
+    );
   },
   // 이 객체가 Worker 형식에 맞는지 TypeScript가 검사 -> env.DB에 자동완성됨
 } satisfies ExportedHandler<AppEnv>;

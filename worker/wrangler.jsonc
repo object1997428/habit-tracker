@@ -23,6 +23,7 @@
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
 	 */
 	"placement": { "region": "gcp:asia-northeast3" },
+	"triggers": { "crons": ["47 23 * * SUN"] }, // 월요일 08:47(한국)=일요일 23:47(UTC)
 	/**
 	 * Bindings
 	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including

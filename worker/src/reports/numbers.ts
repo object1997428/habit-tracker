@@ -28,7 +28,7 @@ export function extractNumbers(s: string): { raw: string; value: number }[] {
 	return out;
 }
 
-/** 지표 객체에 나오는 숫자 전부 + 두 숫자의 차이 */
+/** 지표 객체에 나오는 숫자 전부 */
 export function allowedNumbers(metrics: unknown): number[] {
 	// 지표를 문자열로 바꾼 뒤 같은 규칙으로 뽑아요. 객체 구조를 하나하나 따라갈 필요가 없어요.
 	const base = [...new Set(extractNumbers(JSON.stringify(metrics)).map((n) => n.value))];

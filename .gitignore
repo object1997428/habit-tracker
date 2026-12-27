@@ -1,3 +1,4 @@
 .DS_Store
 run*.json
 .dev.vars
+.wrangler/
